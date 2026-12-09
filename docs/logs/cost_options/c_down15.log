@@ -7,4 +7,4 @@ scenario=과대예측 policy=condition_based total_cost_manwon=2300 failures=2 d
 scenario=과소예측 policy=reactive total_cost_manwon=4530 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
 scenario=과소예측 policy=periodic total_cost_manwon=2095 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
 scenario=과소예측 policy=condition_based total_cost_manwon=2835 failures=3 downtime_hours=89 preventive_count=12 inspection_count=300 wasted_cycles=716 deferred_by_budget=20
-[Pass] log=docs/logs/policy_log_down15.csv rows=1094 출력 줄과 로그의 합계 일치
+[Pass] log=docs/logs/cost_options/policy_log_down15.csv rows=1094 출력 줄과 로그의 합계 일치

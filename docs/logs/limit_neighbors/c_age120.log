@@ -1,0 +1,10 @@
+scenario=기준 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=기준 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=470 deferred_by_budget=11
+scenario=기준 policy=condition_based total_cost_manwon=2030 failures=2 downtime_hours=73 preventive_count=12 inspection_count=300 wasted_cycles=572 deferred_by_budget=12
+scenario=과대예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=과대예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=470 deferred_by_budget=11
+scenario=과대예측 policy=condition_based total_cost_manwon=1950 failures=2 downtime_hours=70 preventive_count=11 inspection_count=300 wasted_cycles=262 deferred_by_budget=0
+scenario=과소예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=과소예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=470 deferred_by_budget=11
+scenario=과소예측 policy=condition_based total_cost_manwon=2390 failures=3 downtime_hours=89 preventive_count=12 inspection_count=300 wasted_cycles=716 deferred_by_budget=20
+[Pass] log=docs/logs/limit_neighbors/policy_log_age120.csv rows=1085 출력 줄과 로그의 합계 일치
