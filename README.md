@@ -97,3 +97,30 @@ scenario=과소예측 policy=condition_based total_cost_manwon=2390 failures=3 d
 - 정책 로그: `docs/logs/policy_log.csv` (옵션 없이 `--scenario all`로 실행한 결과)
 - 출력 줄: `docs/logs/c.log`
 - 시나리오 하나만 고르거나 비용 옵션을 쓰면 `docs/logs/policy_log_<시나리오>_...csv`에 저장해 제출 로그를 덮어쓰지 않는다.
+
+비용 조건을 하나씩 바꿔 다시 실행한 결과이다. 기준값(`age_limit`=112, `rul_limit`=32)은 그대로 쓰고, 옵션 값은 직접 정했다. 수리비 200과 정지 비용 10은 기본값이라 위의 `c.log`가 해당한다.
+
+```
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 50 > docs/logs/c_repair50.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 100 > docs/logs/c_repair100.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 300 > docs/logs/c_repair300.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 400 > docs/logs/c_repair400.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 1 > docs/logs/c_down1.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 5 > docs/logs/c_down5.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 15 > docs/logs/c_down15.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 20 > docs/logs/c_down20.log
+```
+
+| 조건 | 출력 줄 | 정책 로그 |
+|---|---|---|
+| 고장 수리비 50만원 | `docs/logs/c_repair50.log` | `docs/logs/policy_log_repair50.csv` |
+| 고장 수리비 100만원 | `docs/logs/c_repair100.log` | `docs/logs/policy_log_repair100.csv` |
+| 고장 수리비 300만원 | `docs/logs/c_repair300.log` | `docs/logs/policy_log_repair300.csv` |
+| 고장 수리비 400만원 | `docs/logs/c_repair400.log` | `docs/logs/policy_log_repair400.csv` |
+| 시간당 정지 비용 1만원 | `docs/logs/c_down1.log` | `docs/logs/policy_log_down1.csv` |
+| 시간당 정지 비용 5만원 | `docs/logs/c_down5.log` | `docs/logs/policy_log_down5.csv` |
+| 시간당 정지 비용 15만원 | `docs/logs/c_down15.log` | `docs/logs/policy_log_down15.csv` |
+| 시간당 정지 비용 20만원 | `docs/logs/c_down20.log` | `docs/logs/policy_log_down20.csv` |
+
+- 비용 조건별 그림은 `python3 module2_policy/plot_policy_costs.py`로 `docs/figures/`에 만든다(matplotlib 사용, 한글 글꼴은 Windows의 Malgun Gothic).
+- 시나리오 3개와 정책 3개의 9줄은 `docs/POLICY_TABLE.md`의 표로 옮겼고, 같은 문서에 비용 조건별 순위와 격차의 변화, 과대예측과 과소예측의 해석을 적었다.
