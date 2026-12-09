@@ -1,4 +1,4 @@
-"""비용 조건별 정책 비교 그래프 4개를 docs/figures/ 에 만든다. 값은 docs/logs/c*.log 출력 줄에서 읽는다.
+"""비용 조건별 정책 비교 그래프 4개를 docs/figures/ 에 만든다. 값은 docs/logs/c.log 와 docs/logs/cost_options/c_*.log 출력 줄에서 읽는다.
 
 사용: python3 module2_policy/plot_policy_costs.py
 """
@@ -13,8 +13,10 @@ ROOT = Path(__file__).resolve().parent.parent
 LOGS = ROOT / "docs" / "logs"
 OUT = ROOT / "docs" / "figures"
 # 값(만원) -> 로그 파일. 200과 10은 옵션 없이 실행한 기본값이다.
-REPAIR = {50: "c_repair50", 100: "c_repair100", 200: "c", 300: "c_repair300", 400: "c_repair400"}
-DOWN = {1: "c_down1", 5: "c_down5", 10: "c", 15: "c_down15", 20: "c_down20"}
+REPAIR = {50: "cost_options/c_repair50", 100: "cost_options/c_repair100", 200: "c",
+          300: "cost_options/c_repair300", 400: "cost_options/c_repair400"}
+DOWN = {1: "cost_options/c_down1", 5: "cost_options/c_down5", 10: "c",
+        15: "cost_options/c_down15", 20: "cost_options/c_down20"}
 # shortcut: Malgun Gothic 은 Windows 글꼴이다. 다른 OS 에서는 한글이 깨지므로 그 OS 의 한글 글꼴로 바꾼다.
 plt.rcParams.update({"font.family": "Malgun Gothic", "axes.unicode_minus": False, "font.size": 8})
 

@@ -253,6 +253,8 @@ def main():
     ap.add_argument("--scenario", choices=list(SCENARIOS) + ["all"])
     ap.add_argument("--failure-repair-cost", type=int, help="고장 수리비(만원)")
     ap.add_argument("--downtime-cost-per-hour", type=int, help="시간당 정지 비용(만원)")
+    ap.add_argument("--age-limit", type=int, help="periodic 의 age_limit. 없으면 상수 AGE_LIMIT 을 쓴다")
+    ap.add_argument("--rul-limit", type=int, help="condition_based 의 rul_limit. 없으면 상수 RUL_LIMIT 을 쓴다")
     ap.add_argument("--tune-seed", type=int, nargs="+",
                     help="설정용 seed 목록(공백으로 구분). 주면 기준값 후보만 실행한다")
     ap.add_argument("--generated", type=Path, default=ROOT / "data" / "generated")
@@ -274,7 +276,15 @@ def main():
         name += f"_repair{args.failure_repair_cost}"
     if args.downtime_cost_per_hour is not None:
         name += f"_down{args.downtime_cost_per_hour}"
-    log_path = args.log or ROOT / "docs" / "logs" / f"{name}.csv"
+    if args.age_limit is not None:
+        name += f"_age{args.age_limit}"
+    if args.rul_limit is not None:
+        name += f"_rul{args.rul_limit}"
+    # 기준값을 바꾼 실행은 limit_neighbors/, 비용 옵션 실행은 cost_options/ 에 모은다. 그 밖에는 docs/logs/ 이다.
+    folder = ("limit_neighbors" if args.age_limit is not None or args.rul_limit is not None
+              else "cost_options" if args.failure_repair_cost is not None or args.downtime_cost_per_hour is not None
+              else "")
+    log_path = args.log or ROOT / "docs" / "logs" / folder / f"{name}.csv"
 
     data = load(args.generated, args.input)
     scenarios = list(SCENARIOS) if args.scenario == "all" else [args.scenario]
@@ -282,8 +292,10 @@ def main():
     rows, totals = [], {}
     for sc in scenarios:  # 시나리오 3개 x 정책 3개 = 9번 실행(all 일 때)
         for pol in POLICIES:
-            r, totals[(sc, pol)] = simulate(data, pol, sc, repair_cost=args.failure_repair_cost,
-                                            down_cost=args.downtime_cost_per_hour)
+            r, totals[(sc, pol)] = simulate(
+                data, pol, sc, age_limit=AGE_LIMIT if args.age_limit is None else args.age_limit,
+                rul_limit=RUL_LIMIT if args.rul_limit is None else args.rul_limit,
+                repair_cost=args.failure_repair_cost, down_cost=args.downtime_cost_per_hour)
             rows += r
     log_path.parent.mkdir(parents=True, exist_ok=True)
     with open(log_path, "w", encoding="utf-8", newline="") as f:
