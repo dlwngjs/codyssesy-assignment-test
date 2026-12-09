@@ -4,7 +4,8 @@
 정책 로그 CSV 에 남긴다. 출력 줄의 합계는 저장한 로그를 다시 읽어 센 합계와 대조한다.
 
 사용: python3 module2_policy/compare_policies.py --scenario all
-      python3 module2_policy/compare_policies.py --tune-seed 20260101   (age_limit, rul_limit 후보 실행)
+      python3 module2_policy/compare_policies.py --tune-seed 20260101 20260811 20040105 20220911 20261231
+                                                       (seed 5개 평균으로 age_limit, rul_limit 후보 실행)
 """
 import argparse
 import csv
@@ -31,9 +32,9 @@ LOG_COLUMNS = ["scenario", "policy", "period", "equipment_id", "life_index", "un
 #   wasted_cycles: 예방정비로 버린 남은 수명(운전 주기) 합계 / deferred_by_budget: 예산 부족으로 보류한 횟수
 SUMMARY_KEYS = ["total_cost_manwon", "failures", "downtime_hours", "preventive_count",
                 "inspection_count", "wasted_cycles", "deferred_by_budget"]
-# 설정용 seed 20260101 시퀀스에서 docs/DECISION_REPORT.md 3절의 규칙으로 고른 값(docs/logs/tuning_results.csv)
+# 설정용 seed 5개의 평균 비용에서 docs/DECISION_REPORT.md 3절의 규칙으로 고른 값(docs/logs/tuning_results.csv)
 AGE_LIMIT = 112
-RUL_LIMIT = 40
+RUL_LIMIT = 32
 # 정책별로 기준값을 고를 때 시험할 후보 값. 정책 하나에 기준값 하나가 대응한다.
 TUNING = {"periodic": ("age_limit", (48, 64, 80, 96, 112, 128, 144)),
           "condition_based": ("rul_limit", (16, 24, 32, 40, 48, 64, 80))}
@@ -197,30 +198,48 @@ def sums_from_log(path):
     return out
 
 
-def tune(seed, predictions_path, out_path):
-    """설정용 seed 시퀀스를 data/tuning/ 에 만들고 기준 시나리오에서 후보를 실행해 값을 고른다."""
-    # 1) 설정용 seed 로 시퀀스 파일을 data/tuning/ 에 만든다. data/generated/ 는 건드리지 않는다.
-    gen = ROOT / "data" / "tuning" / f"seed_{seed}"
-    subprocess.run([sys.executable, str(ROOT / "module1_data" / "build_inputs.py"), "--seed", str(seed),
-                    "--equipment", "5", "--periods", "60", "--out", str(gen)],
-                   check=True, stdout=subprocess.DEVNULL)
-    data = load(gen, predictions_path)
-    table = []  # tuning_results.csv 에 저장할 모든 후보의 결과
-    # 2) 정책별로 후보 값을 하나씩 바꿔 가며 기준 시나리오에서 실행한다.
+def tune(seeds, predictions_path, out_path):
+    """설정용 seed 여러 개의 시퀀스를 data/tuning/ 에 만들고, 기준 시나리오의 평균 비용으로 값을 고른다."""
+    # 1) seed 마다 시퀀스 파일을 data/tuning/seed_<seed>/ 에 만든다. data/generated/ 는 건드리지 않는다.
+    datas = {}
+    for seed in seeds:
+        gen = ROOT / "data" / "tuning" / f"seed_{seed}"
+        subprocess.run([sys.executable, str(ROOT / "module1_data" / "build_inputs.py"), "--seed", str(seed),
+                        "--equipment", "5", "--periods", "60", "--out", str(gen)],
+                       check=True, stdout=subprocess.DEVNULL)
+        datas[seed] = load(gen, predictions_path)
+    table = []  # tuning_results.csv 에 저장할 행: seed 별 결과 + seed=mean 평균 행
+    # 2) 정책별로 후보 값을 하나씩 바꿔 가며 seed 마다 기준 시나리오에서 실행한다.
     for policy, (name, values) in TUNING.items():
-        group = []
+        per_seed = []  # 이 정책의 seed 별 결과 행(후보 x seed)
+        means = []
         for v in values:
-            # 시험 중인 기준값(name)만 후보 v 로 바꾸고 다른 기준값은 현재 상수를 쓴다.
-            limits = {"age_limit": AGE_LIMIT, "rul_limit": RUL_LIMIT, name: v}
-            _, s = simulate(data, policy, "기준", **limits)
-            group.append({"seed": seed, "policy": policy, "limit_name": name, "limit_value": v,
-                          **s, "selected": ""})
-        # 3) 선택 규칙: 총비용이 가장 작은 후보, 같으면 고장이 적은 후보, 그래도 같으면 값이 작은 후보
-        best = min(group, key=lambda r: (r["total_cost_manwon"], r["failures"], r["limit_value"]))
+            sums = dict.fromkeys(SUMMARY_KEYS, 0)  # 후보 v 의 seed 합계. 평균은 이 합계를 seed 수로 나눈 값
+            for seed in seeds:
+                # 시험 중인 기준값(name)만 후보 v 로 바꾸고 다른 기준값은 현재 상수를 쓴다.
+                limits = {"age_limit": AGE_LIMIT, "rul_limit": RUL_LIMIT, name: v}
+                _, s = simulate(datas[seed], policy, "기준", **limits)
+                per_seed.append({"seed": seed, "policy": policy, "limit_name": name, "limit_value": v,
+                                 **s, "selected": "", "regret_manwon": "", "max_regret_manwon": ""})
+                for k in SUMMARY_KEYS:
+                    sums[k] += s[k]
+            means.append({"seed": "mean", "policy": policy, "limit_name": name, "limit_value": v,
+                          **{k: sums[k] / len(seeds) for k in SUMMARY_KEYS}, "selected": "",
+                          "regret_manwon": "", "max_regret_manwon": ""})
+        # 보조 지표(선택에는 쓰지 않는다): 후회 = 그 seed 에서 가장 낮은 총비용 후보와의 비용 차이.
+        # seed 행에는 그 seed 의 후회, 평균 행에는 후회의 평균과 최댓값을 적는다.
+        best_cost = {sd: min(r["total_cost_manwon"] for r in per_seed if r["seed"] == sd) for sd in seeds}
+        for r in per_seed:
+            r["regret_manwon"] = r["total_cost_manwon"] - best_cost[r["seed"]]
+        for m in means:
+            rg = [r["regret_manwon"] for r in per_seed if r["limit_value"] == m["limit_value"]]
+            m["regret_manwon"], m["max_regret_manwon"] = sum(rg) / len(rg), max(rg)
+        # 3) 선택 규칙: 평균 총비용이 가장 작은 후보, 같으면 평균 고장이 적은 후보, 그래도 같으면 값이 작은 후보
+        best = min(means, key=lambda r: (r["total_cost_manwon"], r["failures"], r["limit_value"]))
         best["selected"] = "yes"
-        table += group
-        print(f"{name}={best['limit_value']} total_cost_manwon={best['total_cost_manwon']} "
-              f"failures={best['failures']}")
+        table += per_seed + means
+        print(f"{name}={best['limit_value']} mean_total_cost_manwon={best['total_cost_manwon']:g} "
+              f"mean_failures={best['failures']:g} seeds={len(seeds)}")
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(table[0]), lineterminator="\n")
@@ -234,7 +253,8 @@ def main():
     ap.add_argument("--scenario", choices=list(SCENARIOS) + ["all"])
     ap.add_argument("--failure-repair-cost", type=int, help="고장 수리비(만원)")
     ap.add_argument("--downtime-cost-per-hour", type=int, help="시간당 정지 비용(만원)")
-    ap.add_argument("--tune-seed", type=int, help="설정용 seed. 주면 기준값 후보만 실행한다")
+    ap.add_argument("--tune-seed", type=int, nargs="+",
+                    help="설정용 seed 목록(공백으로 구분). 주면 기준값 후보만 실행한다")
     ap.add_argument("--generated", type=Path, default=ROOT / "data" / "generated")
     ap.add_argument("--input", type=Path, default=ROOT / "data" / "input" / "equipment_predictions.csv")
     ap.add_argument("--log", type=Path, help="정책 로그 경로. 없으면 아래 규칙으로 정한다")

@@ -62,16 +62,17 @@ model=input_record mae_all=30.30 rows_rul_le_12p=582 mae_rul_le_12p=24.32 rows_r
 
 ### 모듈 2: 정책 비교
 
-`age_limit`과 `rul_limit`은 설정용 seed 20260101의 시퀀스에서 골랐다. 정책 비교는 seed 20260811 시퀀스로 한다.
+`age_limit`과 `rul_limit`은 설정용 seed 5개(20260101, 20261209, 20040105, 20220911, 20261231)의 시퀀스에서 평균 총비용이 가장 낮은 값으로 골랐다. 정책 비교는 설정용 seed에 들어 있지 않은 seed 20260811 시퀀스로 한다.
 
 ```
-python3 module2_policy/compare_policies.py --tune-seed 20260101
-age_limit=112 total_cost_manwon=2630 failures=5
-rul_limit=40 total_cost_manwon=1960 failures=2
+python3 module2_policy/compare_policies.py --tune-seed 20260101 20261209 20040105 20220911 20261231
+age_limit=112 mean_total_cost_manwon=2612 mean_failures=4.8 seeds=5
+rul_limit=32 mean_total_cost_manwon=2288 mean_failures=2.8 seeds=5
 ```
 
-- 설정용 시퀀스: `data/tuning/seed_20260101/` (`data/generated/`를 덮어쓰지 않는다)
-- 설정용 seed와 후보 값별 결과: `docs/logs/tuning_results.csv`
+- 설정용 시퀀스: `data/tuning/seed_<seed>/` (`data/generated/`를 덮어쓰지 않는다)
+- seed별 후보 결과와 평균(`seed=mean` 행): `docs/logs/tuning_results.csv`
+- 선택은 평균 총비용으로 하고, 보조 지표인 후회(`regret_manwon`, `max_regret_manwon` 열)를 `docs/DECISION_REPORT.md` 3.7절에 보고한다.
 - 선택 규칙과 고른 값: `docs/DECISION_REPORT.md` 3절
 
 시나리오 3개와 정책 3개를 비교한다. 출력 줄의 합계는 저장한 로그를 다시 읽어 센 합계와 대조하며, 다르면 종료한다.
@@ -83,14 +84,14 @@ python3 module2_policy/compare_policies.py --scenario all > docs/logs/c.log
 ```
 scenario=기준 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
 scenario=기준 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
-scenario=기준 policy=condition_based total_cost_manwon=2050 failures=2 downtime_hours=75 preventive_count=12 inspection_count=300 wasted_cycles=582 deferred_by_budget=12
+scenario=기준 policy=condition_based total_cost_manwon=2030 failures=2 downtime_hours=73 preventive_count=12 inspection_count=300 wasted_cycles=572 deferred_by_budget=12
 scenario=과대예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
 scenario=과대예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
-scenario=과대예측 policy=condition_based total_cost_manwon=1370 failures=0 downtime_hours=47 preventive_count=12 inspection_count=300 wasted_cycles=316 deferred_by_budget=4
+scenario=과대예측 policy=condition_based total_cost_manwon=1950 failures=2 downtime_hours=70 preventive_count=11 inspection_count=300 wasted_cycles=262 deferred_by_budget=0
 scenario=과소예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
 scenario=과소예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
-scenario=과소예측 policy=condition_based total_cost_manwon=2690 failures=4 downtime_hours=99 preventive_count=12 inspection_count=300 wasted_cycles=780 deferred_by_budget=21
-[Pass] log=docs/logs/policy_log.csv rows=1099 출력 줄과 로그의 합계 일치
+scenario=과소예측 policy=condition_based total_cost_manwon=2390 failures=3 downtime_hours=89 preventive_count=12 inspection_count=300 wasted_cycles=716 deferred_by_budget=20
+[Pass] log=docs/logs/policy_log.csv rows=1094 출력 줄과 로그의 합계 일치
 ```
 
 - 정책 로그: `docs/logs/policy_log.csv` (옵션 없이 `--scenario all`로 실행한 결과)
