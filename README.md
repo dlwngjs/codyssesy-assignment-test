@@ -2,10 +2,25 @@
 
 예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증)과 모듈 2(정책 비교)까지 완료했다. 모듈 3(자원 제약 정비 계획)은 아직 구현하지 않았다.
 
+## 진행 상황
+
+| 요구사항 | 내용 | 상태 | 산출물 |
+|---|---|---|---|
+| 1 | 예측 기록 확보와 검증 | 완료 | `data/input/`, `data/DATA_CARD.md`, `module1_data/validate_data.py` |
+| 2 | 이벤트 시퀀스와 비용 구조 생성 | 완료 | `data/generated/`, `module1_data/build_inputs.py` |
+| 3 | 입력 예측값 확인 | 완료 | `module1_data/evaluate_rul.py`, `docs/DECISION_REPORT.md` 1절 |
+| 4 | 세 정비 정책 실행 | 완료 | `module2_policy/compare_policies.py`, `docs/logs/policy_log.csv`, `docs/logs/c.log` |
+| 5 | 예측오차 시나리오 비교와 비용 조건 변경 | 완료 | `docs/POLICY_TABLE.md`, `docs/logs/cost_options/` |
+| 6 | 결정 보고서 | 완료 | `docs/DECISION_REPORT.md`, `docs/POLICY_TABLE.md` 4절 |
+| 7 | 자원 제약 정비 계획과 재계획 | 미착수 | `module3_plan/` |
+| 8 | 제약 충돌 결정 근거 | 미착수 | `docs/PLAN_NOTES.md` |
+| 보너스 | 승인 로그, 우선순위 규칙 비교 | 미착수 | |
+
 ## 환경 설정
 
 - Python 3.14 (3.14.7에서 실행해 확인했다)
-- 패키지 설치: `pip install -r requirements.txt` (pandas 3.1.2, numpy 2.5.5)
+- 패키지 설치: `pip install -r requirements.txt` (pandas 3.1.2, numpy 2.5.5, matplotlib 3.11.2)
+- matplotlib은 비용 조건별 그림(`module2_policy/plot_policy_costs.py`)을 만들 때만 필요하다.
 - 명령어는 저장소 루트에서 실행한다.
 
 ## 모듈별 담당자
@@ -32,7 +47,7 @@ python3 module1_data/validate_data.py
 [Pass] split test_units=6 non_test_rows=0
 ```
 
-2. 이벤트 시퀀스와 비용 구조를 만든다. 결과는 `data/generated/`에 저장된다.
+2. 이벤트 시퀀스와 비용 구조를 만든다. 결과는 `data/generated/`에 저장된다. 파일의 열과 키의 뜻은 `data/GENERATED_FILES.md`에 있다.
 
 ```
 python3 module1_data/build_inputs.py --seed 20260811 --equipment 5 --periods 60
@@ -96,31 +111,59 @@ scenario=과소예측 policy=condition_based total_cost_manwon=2390 failures=3 d
 
 - 정책 로그: `docs/logs/policy_log.csv` (옵션 없이 `--scenario all`로 실행한 결과)
 - 출력 줄: `docs/logs/c.log`
-- 시나리오 하나만 고르거나 비용 옵션을 쓰면 `docs/logs/policy_log_<시나리오>_...csv`에 저장해 제출 로그를 덮어쓰지 않는다.
+- 시나리오 하나만 고르거나 비용 옵션, 기준값 옵션을 쓰면 제출 로그를 덮어쓰지 않도록 다른 파일에 저장한다. 시나리오 하나만 고른 로그는 `docs/logs/policy_log_<시나리오>.csv`, 비용 옵션 실행은 `docs/logs/cost_options/`, 기준값 옵션 실행은 `docs/logs/limit_neighbors/`이다.
 
 비용 조건을 하나씩 바꿔 다시 실행한 결과이다. 기준값(`age_limit`=112, `rul_limit`=32)은 그대로 쓰고, 옵션 값은 직접 정했다. 수리비 200과 정지 비용 10은 기본값이라 위의 `c.log`가 해당한다.
 
 ```
-python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 50 > docs/logs/c_repair50.log
-python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 100 > docs/logs/c_repair100.log
-python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 300 > docs/logs/c_repair300.log
-python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 400 > docs/logs/c_repair400.log
-python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 1 > docs/logs/c_down1.log
-python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 5 > docs/logs/c_down5.log
-python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 15 > docs/logs/c_down15.log
-python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 20 > docs/logs/c_down20.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 50 > docs/logs/cost_options/c_repair50.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 100 > docs/logs/cost_options/c_repair100.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 300 > docs/logs/cost_options/c_repair300.log
+python3 module2_policy/compare_policies.py --scenario all --failure-repair-cost 400 > docs/logs/cost_options/c_repair400.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 1 > docs/logs/cost_options/c_down1.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 5 > docs/logs/cost_options/c_down5.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 15 > docs/logs/cost_options/c_down15.log
+python3 module2_policy/compare_policies.py --scenario all --downtime-cost-per-hour 20 > docs/logs/cost_options/c_down20.log
 ```
 
 | 조건 | 출력 줄 | 정책 로그 |
 |---|---|---|
-| 고장 수리비 50만원 | `docs/logs/c_repair50.log` | `docs/logs/policy_log_repair50.csv` |
-| 고장 수리비 100만원 | `docs/logs/c_repair100.log` | `docs/logs/policy_log_repair100.csv` |
-| 고장 수리비 300만원 | `docs/logs/c_repair300.log` | `docs/logs/policy_log_repair300.csv` |
-| 고장 수리비 400만원 | `docs/logs/c_repair400.log` | `docs/logs/policy_log_repair400.csv` |
-| 시간당 정지 비용 1만원 | `docs/logs/c_down1.log` | `docs/logs/policy_log_down1.csv` |
-| 시간당 정지 비용 5만원 | `docs/logs/c_down5.log` | `docs/logs/policy_log_down5.csv` |
-| 시간당 정지 비용 15만원 | `docs/logs/c_down15.log` | `docs/logs/policy_log_down15.csv` |
-| 시간당 정지 비용 20만원 | `docs/logs/c_down20.log` | `docs/logs/policy_log_down20.csv` |
+| 고장 수리비 50만원 | `docs/logs/cost_options/c_repair50.log` | `docs/logs/cost_options/policy_log_repair50.csv` |
+| 고장 수리비 100만원 | `docs/logs/cost_options/c_repair100.log` | `docs/logs/cost_options/policy_log_repair100.csv` |
+| 고장 수리비 300만원 | `docs/logs/cost_options/c_repair300.log` | `docs/logs/cost_options/policy_log_repair300.csv` |
+| 고장 수리비 400만원 | `docs/logs/cost_options/c_repair400.log` | `docs/logs/cost_options/policy_log_repair400.csv` |
+| 시간당 정지 비용 1만원 | `docs/logs/cost_options/c_down1.log` | `docs/logs/cost_options/policy_log_down1.csv` |
+| 시간당 정지 비용 5만원 | `docs/logs/cost_options/c_down5.log` | `docs/logs/cost_options/policy_log_down5.csv` |
+| 시간당 정지 비용 15만원 | `docs/logs/cost_options/c_down15.log` | `docs/logs/cost_options/policy_log_down15.csv` |
+| 시간당 정지 비용 20만원 | `docs/logs/cost_options/c_down20.log` | `docs/logs/cost_options/policy_log_down20.csv` |
 
-- 비용 조건별 그림은 `python3 module2_policy/plot_policy_costs.py`로 `docs/figures/`에 만든다(matplotlib 사용, 한글 글꼴은 Windows의 Malgun Gothic).
-- 시나리오 3개와 정책 3개의 9줄은 `docs/POLICY_TABLE.md`의 표로 옮겼고, 같은 문서에 비용 조건별 순위와 격차의 변화, 과대예측과 과소예측의 해석을 적었다.
+기준값을 바꿔 다시 실행한 결과이다. 고른 값(`age_limit`=112, `rul_limit`=32)의 앞뒤 값에서 정책 순위가 유지되는지 확인하는 용도이며, 옵션을 주면 `docs/logs/policy_log.csv`를 덮어쓰지 않고 아래 파일에 저장한다. 한 기준값을 바꿀 때 다른 기준값은 고른 값을 쓴다.
+
+```
+python3 module2_policy/compare_policies.py --scenario all --age-limit 96 > docs/logs/limit_neighbors/c_age96.log
+python3 module2_policy/compare_policies.py --scenario all --rul-limit 16 > docs/logs/limit_neighbors/c_rul16.log
+```
+
+| 기준값 | 바꾼 값 | 출력 줄 | 정책 로그 |
+|---|---|---|---|
+| `age_limit` | 96, 104, 120, 128 | `docs/logs/limit_neighbors/c_age<값>.log` | `docs/logs/limit_neighbors/policy_log_age<값>.csv` |
+| `rul_limit` | 16, 24, 40, 48 | `docs/logs/limit_neighbors/c_rul<값>.log` | `docs/logs/limit_neighbors/policy_log_rul<값>.csv` |
+
+- 결과 표는 `docs/POLICY_TABLE.md` 4절에 있다. 112와 32는 기본 실행(`c.log`)이다.
+
+비용 조건별 그림은 아래 명령으로 만든다. 값은 위의 `c.log`와 `docs/logs/cost_options/`의 출력 줄에서 읽는다.
+
+```
+python3 module2_policy/plot_policy_costs.py
+```
+
+- 그림 4개는 `docs/figures/`에 저장되고 `docs/POLICY_TABLE.md` 3절에 들어 있다. 한글 글꼴은 Windows의 Malgun Gothic이다.
+
+### 모듈 2의 결과 문서
+
+| 문서 | 내용 |
+|---|---|
+| `docs/POLICY_TABLE.md` | 시나리오 3개와 정책 3개의 9줄 표, 과대예측과 과소예측 해석, 비용 조건별 순위와 격차, 기준값 앞뒤 값의 순위 |
+| `docs/DECISION_REPORT.md` | 입력 예측값 확인, 기준값을 고른 규칙과 근거, 정책 채택과 기각 이유, 실패 사례, 승인 구분, 예측과 계산의 한계, 비교의 한계 |
+
+- 기준 시나리오에서 `periodic`이 총비용 1730으로 가장 낮고 `condition_based`(2030), `reactive`(3820)가 뒤를 잇는다. 이 순위는 비교용 시퀀스 하나의 결과이며, 설정용 seed 5개의 평균에서는 `condition_based`가 더 낮았다. 자세한 내용은 `docs/DECISION_REPORT.md` 9절에 있다.
