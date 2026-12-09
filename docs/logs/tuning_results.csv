@@ -1,0 +1,15 @@
+seed,policy,limit_name,limit_value,total_cost_manwon,failures,downtime_hours,preventive_count,inspection_count,wasted_cycles,deferred_by_budget,selected
+20260101,periodic,age_limit,48,3610,8,141,12,0,1325,38,
+20260101,periodic,age_limit,64,3330,7,133,12,0,1133,32,
+20260101,periodic,age_limit,80,3330,7,133,12,0,941,25,
+20260101,periodic,age_limit,96,2710,5,111,12,0,749,15,
+20260101,periodic,age_limit,112,2630,5,103,12,0,747,1,yes
+20260101,periodic,age_limit,128,3010,7,116,9,0,498,0,
+20260101,periodic,age_limit,144,3410,9,131,6,0,360,0,
+20260101,condition_based,rul_limit,16,2550,5,85,8,300,93,0,
+20260101,condition_based,rul_limit,24,2130,3,73,10,300,143,0,
+20260101,condition_based,rul_limit,32,1970,2,67,12,300,261,4,
+20260101,condition_based,rul_limit,40,1960,2,66,12,300,287,5,yes
+20260101,condition_based,rul_limit,48,2610,4,91,12,300,461,12,
+20260101,condition_based,rul_limit,64,2930,5,103,12,300,549,16,
+20260101,condition_based,rul_limit,80,3270,6,117,12,300,781,22,

@@ -1,6 +1,6 @@
 # 정비 정책 비교
 
-예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증)까지 완료했다.
+예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증)과 모듈 2(정책 비교)까지 완료했다. 모듈 3(자원 제약 정비 계획)은 아직 구현하지 않았다.
 
 ## 환경 설정
 
@@ -59,3 +59,40 @@ model=input_record mae_all=30.30 rows_rul_le_12p=582 mae_rul_le_12p=24.32 rows_r
 ```
 
 결과 해석은 `docs/DECISION_REPORT.md`에 있다.
+
+### 모듈 2: 정책 비교
+
+`age_limit`과 `rul_limit`은 설정용 seed 20260101의 시퀀스에서 골랐다. 정책 비교는 seed 20260811 시퀀스로 한다.
+
+```
+python3 module2_policy/compare_policies.py --tune-seed 20260101
+age_limit=112 total_cost_manwon=2630 failures=5
+rul_limit=40 total_cost_manwon=1960 failures=2
+```
+
+- 설정용 시퀀스: `data/tuning/seed_20260101/` (`data/generated/`를 덮어쓰지 않는다)
+- 설정용 seed와 후보 값별 결과: `docs/logs/tuning_results.csv`
+- 선택 규칙과 고른 값: `docs/DECISION_REPORT.md` 3절
+
+시나리오 3개와 정책 3개를 비교한다. 출력 줄의 합계는 저장한 로그를 다시 읽어 센 합계와 대조하며, 다르면 종료한다.
+
+```
+python3 module2_policy/compare_policies.py --scenario all > docs/logs/c.log
+```
+
+```
+scenario=기준 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=기준 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
+scenario=기준 policy=condition_based total_cost_manwon=2050 failures=2 downtime_hours=75 preventive_count=12 inspection_count=300 wasted_cycles=582 deferred_by_budget=12
+scenario=과대예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=과대예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
+scenario=과대예측 policy=condition_based total_cost_manwon=1370 failures=0 downtime_hours=47 preventive_count=12 inspection_count=300 wasted_cycles=316 deferred_by_budget=4
+scenario=과소예측 policy=reactive total_cost_manwon=3820 failures=12 downtime_hours=142 preventive_count=0 inspection_count=0 wasted_cycles=0 deferred_by_budget=0
+scenario=과소예측 policy=periodic total_cost_manwon=1730 failures=2 downtime_hours=73 preventive_count=12 inspection_count=0 wasted_cycles=566 deferred_by_budget=14
+scenario=과소예측 policy=condition_based total_cost_manwon=2690 failures=4 downtime_hours=99 preventive_count=12 inspection_count=300 wasted_cycles=780 deferred_by_budget=21
+[Pass] log=docs/logs/policy_log.csv rows=1099 출력 줄과 로그의 합계 일치
+```
+
+- 정책 로그: `docs/logs/policy_log.csv` (옵션 없이 `--scenario all`로 실행한 결과)
+- 출력 줄: `docs/logs/c.log`
+- 시나리오 하나만 고르거나 비용 옵션을 쓰면 `docs/logs/policy_log_<시나리오>_...csv`에 저장해 제출 로그를 덮어쓰지 않는다.
