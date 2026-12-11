@@ -3,7 +3,8 @@
 규칙은 시뮬레이션_기준값.md 의 5~6절을 따른다. 정책 후보 규칙은 모듈 2(compare_policies.py)의 값을 그대로 쓴다.
 직접 정한 규칙은 아래 두 가지이다.
   - 우선순위: 같은 기간에 수리를 먼저 처리한다(고장 난 순서, 같으면 equipment_id 순). 남은 자원으로 예방정비 후보 1위를 처리한다.
-              수리가 자원 부족으로 기다려도 예방정비를 위해 자원을 따로 남겨 두지 않는다.
+              수리가 자원 부족으로 기다려도 그 수리를 위해 자원을 따로 남겨 두지 않으므로 예방정비가 남은 자원을 쓸 수 있다.
+              --priority preventive_first 는 비교용으로 순서를 뒤집는다(docs/PLAN_NOTES.md 4절).
   - 발주: 기간 끝에 (부품 재고 + 입고 예정 수량)이 REORDER_POINT 이하이면 order_quantity 개를 발주한다.
 요약 한 줄과 로그 3개를 만들고, 저장한 로그 파일을 다시 읽어 센 값과 대조한다.
 
@@ -21,6 +22,7 @@ from compare_policies import AGE_LIMIT, POLICIES, RUL_LIMIT, SCENARIOS, load  # 
 
 PERIODS = 60
 REORDER_POINT = 2  # 수리 1건이 쓰는 부품 수(parts_per_repair). 이 이하로 내려가면 수리 한 건도 감당하기 어렵다.
+PRIORITIES = ("repair_first", "preventive_first")
 ADOPTED = ("periodic", "기준", "on")  # 제출 로그 조건: DECISION_REPORT.md 4절의 채택 정책, 기준 시나리오, 돌발 상황 on
 RESOURCE_COLUMNS = ["period", "parts_stock_start", "parts_arrived", "parts_used", "parts_stock_end",
                     "crew_available", "crew_used", "orders_in_flight", "disruption_active"]
@@ -36,7 +38,7 @@ def read_csv(path):
         return list(csv.DictReader(f))
 
 
-def simulate(data, res, dis, policy, scenario, disruptions_on):
+def simulate(data, res, dis, policy, scenario, disruptions_on, priority="repair_first"):
     """60기간을 실행해 (자원 로그 행, 계획 로그 행, 재계획 로그 행, 요약)을 돌려준다."""
     c = data["costs"]
     step, down = c["cycles_per_period"], c["downtime_cost_per_hour"]
@@ -87,51 +89,53 @@ def simulate(data, res, dis, policy, scenario, disruptions_on):
                               "parts_used": used_parts, "crew_used": used_crew, "parts_stock_after": stock,
                               "crew_available": crew, "status": status})
 
-        # 3. 수리 먼저(고장 난 다음 기간부터 대상), 남은 자원으로 예방정비 후보 1위
+        # 3. priority 순서로 처리한다. 수리는 고장 난 다음 기간부터 대상이고, 예방정비는 후보 1위 한 대만 처리한다.
         renew = set()
-        for planned, e in sorted((f + 1, e) for e, f in broken.items() if f < t):
-            if stock < res["parts_per_repair"]:
-                status = "waiting_parts"
-            elif crew < res["crew_per_repair"]:
-                status = "waiting_crew"
-            else:
-                stock -= res["parts_per_repair"]
-                crew -= res["crew_per_repair"]
-                parts_used += res["parts_per_repair"]
-                crew_used += res["crew_per_repair"]
-                tot["total_cost_manwon"] += c["failure_repair_cost"] + data["hours"][e][1] * down
-                add(e, "repair", planned, t, res["parts_per_repair"], res["crew_per_repair"], "executed")
-                renew.add(e)
-                del broken[e]
-                continue
-            tot["total_cost_manwon"] += res["delay_cost_per_period"]
-            tot["repair_wait_periods"] += 1
-            tot["stockout_periods"] += status == "waiting_parts"
-            add(e, "repair", planned, "", 0, 0, status)
-        if cands:
-            e = min(cands, key=cands.get)
-            planned = cand_since[e]
-            if budget < c["preventive_cost"]:
-                status = "deferred_budget"
-            elif stock < res["parts_per_preventive"]:
-                status = "deferred_parts"
-            elif crew < res["crew_per_preventive"]:
-                status = "deferred_crew"
-            else:
-                status = "executed"
-            if status == "executed":
-                stock -= res["parts_per_preventive"]
-                crew -= res["crew_per_preventive"]
-                parts_used += res["parts_per_preventive"]
-                crew_used += res["crew_per_preventive"]
-                budget -= c["preventive_cost"]
-                tot["total_cost_manwon"] += c["preventive_cost"] + data["hours"][e][0] * down
-                tot["preventive_count"] += 1
-                add(e, "preventive", planned, t, res["parts_per_preventive"], res["crew_per_preventive"], status)
-                renew.add(e)
-            else:
-                tot["deferred_jobs"] += 1
-                add(e, "preventive", planned, "", 0, 0, status)
+        for job in (("repair", "preventive") if priority == "repair_first" else ("preventive", "repair")):
+            if job == "repair":
+                for planned, e in sorted((f + 1, e) for e, f in broken.items() if f < t):
+                    if stock < res["parts_per_repair"]:
+                        status = "waiting_parts"
+                    elif crew < res["crew_per_repair"]:
+                        status = "waiting_crew"
+                    else:
+                        stock -= res["parts_per_repair"]
+                        crew -= res["crew_per_repair"]
+                        parts_used += res["parts_per_repair"]
+                        crew_used += res["crew_per_repair"]
+                        tot["total_cost_manwon"] += c["failure_repair_cost"] + data["hours"][e][1] * down
+                        add(e, "repair", planned, t, res["parts_per_repair"], res["crew_per_repair"], "executed")
+                        renew.add(e)
+                        del broken[e]
+                        continue
+                    tot["total_cost_manwon"] += res["delay_cost_per_period"]
+                    tot["repair_wait_periods"] += 1
+                    tot["stockout_periods"] += status == "waiting_parts"
+                    add(e, "repair", planned, "", 0, 0, status)
+            elif cands:
+                e = min(cands, key=cands.get)
+                planned = cand_since[e]
+                if budget < c["preventive_cost"]:
+                    status = "deferred_budget"
+                elif stock < res["parts_per_preventive"]:
+                    status = "deferred_parts"
+                elif crew < res["crew_per_preventive"]:
+                    status = "deferred_crew"
+                else:
+                    status = "executed"
+                if status == "executed":
+                    stock -= res["parts_per_preventive"]
+                    crew -= res["crew_per_preventive"]
+                    parts_used += res["parts_per_preventive"]
+                    crew_used += res["crew_per_preventive"]
+                    budget -= c["preventive_cost"]
+                    tot["total_cost_manwon"] += c["preventive_cost"] + data["hours"][e][0] * down
+                    tot["preventive_count"] += 1
+                    add(e, "preventive", planned, t, res["parts_per_preventive"], res["crew_per_preventive"], status)
+                    renew.add(e)
+                else:
+                    tot["deferred_jobs"] += 1
+                    add(e, "preventive", planned, "", 0, 0, status)
 
         # 4. 고장 판정: 이번 기간에 정비나 수리한 설비와 이미 멈춘 설비는 제외한다. 멈춘 설비는 나이가 늘지 않는다.
         for e in ids:
@@ -218,21 +222,24 @@ def main():
     ap.add_argument("--policy", choices=POLICIES, required=True)
     ap.add_argument("--scenario", choices=list(SCENARIOS), required=True)
     ap.add_argument("--disruptions", choices=("on", "off"), required=True)
+    ap.add_argument("--priority", choices=PRIORITIES, default=PRIORITIES[0],
+                    help="같은 기간에 자원을 두고 겹칠 때 먼저 처리할 작업. 기본값은 직접 정한 수리 먼저")
     ap.add_argument("--generated", type=Path, default=ROOT / "data" / "generated")
     ap.add_argument("--input", type=Path, default=ROOT / "data" / "input" / "equipment_predictions.csv")
     ap.add_argument("--out-dir", type=Path, help="로그 폴더. 없으면 제출 조건은 docs/logs/, 나머지는 docs/logs/plan_runs/ 아래")
     args = ap.parse_args()
 
     # 제출 로그는 채택 정책, 기준 시나리오, 돌발 상황 on 의 실행이다. 다른 조합은 덮어쓰지 않고 폴더를 따로 쓴다.
-    submitted = (args.policy, args.scenario, args.disruptions) == ADOPTED
+    submitted = (args.policy, args.scenario, args.disruptions) == ADOPTED and args.priority == PRIORITIES[0]
     out_dir = args.out_dir or (ROOT / "docs" / "logs" if submitted else
-                               ROOT / "docs" / "logs" / "plan_runs" / f"{args.policy}_{args.scenario}_{args.disruptions}")
+                               ROOT / "docs" / "logs" / "plan_runs" / (f"{args.policy}_{args.scenario}_{args.disruptions}"
+                                + ("" if args.priority == PRIORITIES[0] else f"_{args.priority}")))
     data = load(args.generated, args.input)
     res = json.loads((args.generated / "resources.json").read_text(encoding="utf-8"))
     dis = {r["disruption_id"]: {"periods": int(r["periods"]), "value": int(r["value"])}
            for r in read_csv(args.generated / "disruptions.csv")}
     resource_rows, plan_rows, replan_rows, tot = simulate(data, res, dis, args.policy, args.scenario,
-                                                           args.disruptions == "on")
+                                                           args.disruptions == "on", args.priority)
     out_dir.mkdir(parents=True, exist_ok=True)
     for name, columns, rows in (("resource_log.csv", RESOURCE_COLUMNS, resource_rows),
                                 ("plan_log.csv", PLAN_COLUMNS, plan_rows),
@@ -242,13 +249,14 @@ def main():
             w.writeheader()
             w.writerows(rows)
 
-    print(f"policy={args.policy} scenario={args.scenario} disruptions={args.disruptions} "
+    print(f"policy={args.policy} scenario={args.scenario} disruptions={args.disruptions} priority={args.priority} "
           + " ".join(f"{k}={tot[k]}" for k in SUMMARY_KEYS))
     again = recompute(out_dir, args.generated, args.policy)
     for k in SUMMARY_KEYS:
         if k != "failures" and again[k] != tot[k]:
             sys.exit(f"[Fail] 요약 줄과 로그의 {k} 가 다르다: {tot[k]} != {again[k]}")
-    print(f"[Pass] log={out_dir.relative_to(ROOT).as_posix()} 요약 줄과 로그에서 다시 센 값 일치")
+    shown = out_dir.relative_to(ROOT) if out_dir.is_relative_to(ROOT) else out_dir  # --out-dir 이 저장소 밖일 수 있다
+    print(f"[Pass] log={shown.as_posix()} 요약 줄과 로그에서 다시 센 값 일치")
 
 
 if __name__ == "__main__":

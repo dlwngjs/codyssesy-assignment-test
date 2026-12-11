@@ -1,6 +1,6 @@
 # 정비 정책 비교
 
-예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증), 모듈 2(정책 비교), 모듈 3의 자원 제약 정비 계획(요구사항 7)까지 완료했다. 요구사항 8의 `docs/PLAN_NOTES.md`는 아직 작성하지 않았다.
+예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증), 모듈 2(정책 비교), 모듈 3의 자원 제약 정비 계획(요구사항 7)까지 완료했다. 요구사항 8의 제약 충돌 결정 근거(`docs/PLAN_NOTES.md`)까지 작성했다.
 
 ## 진행 상황
 
@@ -13,7 +13,7 @@
 | 5 | 예측오차 시나리오 비교와 비용 조건 변경 | 완료 | `docs/POLICY_TABLE.md`, `docs/logs/cost_options/` |
 | 6 | 결정 보고서 | 완료 | `docs/DECISION_REPORT.md`, `docs/POLICY_TABLE.md` 4절 |
 | 7 | 자원 제약 정비 계획과 재계획 | 완료 | `module3_plan/`, `data/generated/resources.json`, `data/generated/disruptions.csv`, `docs/logs/resource_log.csv`, `docs/logs/plan_log.csv`, `docs/logs/replan_log.csv` |
-| 8 | 제약 충돌 결정 근거 | 미착수 | `docs/PLAN_NOTES.md` |
+| 8 | 제약 충돌 결정 근거 | 완료 | `docs/PLAN_NOTES.md`, `module3_plan/plan_resources.py`의 `--priority` |
 | 보너스 | 승인 로그, 우선순위 규칙 비교 | 미착수 | |
 
 ## 환경 설정
@@ -185,7 +185,7 @@ python3 module3_plan/plan_resources.py --policy periodic --scenario 기준 --dis
 ```
 
 ```
-policy=periodic scenario=기준 disruptions=on total_cost_manwon=2020 failures=2 preventive_count=12 deferred_jobs=14 repair_wait_periods=5 stockout_periods=0 orders=3 replans=2
+policy=periodic scenario=기준 disruptions=on priority=repair_first total_cost_manwon=2020 failures=2 preventive_count=12 deferred_jobs=14 repair_wait_periods=5 stockout_periods=0 orders=3 replans=2
 [Pass] log=docs/logs 요약 줄과 로그에서 다시 센 값 일치
 ```
 
@@ -194,3 +194,4 @@ policy=periodic scenario=기준 disruptions=on total_cost_manwon=2020 failures=2
 - `total_cost_manwon`은 계획 로그에서 상태가 `executed`, `ordered`, `waiting_parts`, `waiting_crew`인 행의 비용에 `condition_based`의 점검비를 더해 다시 계산한 값과 일치한다. `failures`는 로그로 검증되지 않아 대조에서 제외한다. 고장은 다음 기간부터 수리 작업 행으로 나타나므로(기준값 문서 5절), 기간 60에 난 고장은 로그에 행이 없다. 제출 로그와 `plan_runs/`의 기준 시나리오 6개 조합에서는 서로 다른 수리 작업 수와 `failures`가 일치함을 확인했지만, 과대예측과 과소예측 시나리오는 확인하지 않았다. 나중에 대조 범위를 넓히거나(수리 작업 수 이상, 그 수 + 1 이하) 로그 형식을 바꿀지 결정해야 한다.
 - 직접 정한 규칙: 같은 기간에는 수리를 먼저 처리하고(고장 난 순서, 같으면 `equipment_id` 순) 남은 자원으로 예방정비 후보 1위를 처리한다. 발주는 기간 끝에 부품 재고와 입고 예정 수량의 합이 2 이하이면 6개를 낸다.
 - `D1`은 두 번째 발주를 낸 기간(32기간)에, `D2`는 처음 고장이 난 기간(48기간)에 `replan_log.csv`로 기록된다.
+- 같은 기간에 수리와 예방정비의 처리 순서를 바꿔 비교하려면 `--priority preventive_first`를 쓴다(기본값 `repair_first`). 이 옵션으로 실행하면 제출 로그를 덮어쓰지 않고 `plan_runs/<정책>_<시나리오>_<on 또는 off>_preventive_first/`에 저장한다. 18개 조합 모두 요약 줄이 같았고, 까닭과 충돌 사례는 `docs/PLAN_NOTES.md`에 있다.
