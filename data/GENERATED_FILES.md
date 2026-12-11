@@ -34,3 +34,34 @@
 | `inspection_cost` | 1 | 점검 1회 비용 |
 | `preventive_budget` | 600 | 60기간 전체에서 쓸 수 있는 예방정비 예산 |
 | `preventive_cost` | 50 | 예방정비 1회 비용 |
+
+## resources.json
+
+`python3 module3_plan/build_resources.py`가 만드는 자원 값이다. 키 이름 오름차순의 한 줄 JSON이다.
+
+| 키 | 값 | 뜻 |
+|---|---|---|
+| `initial_parts` | 4 | 처음 가진 부품 개수 |
+| `parts_per_preventive` | 1 | 예방정비 1회에 쓰는 부품 수(소모된다) |
+| `parts_per_repair` | 2 | 고장수리 1회에 쓰는 부품 수(소모된다) |
+| `crew_per_period` | 2 | 기간마다 쓸 수 있는 정비 인원(다음 기간에 다시 쓴다) |
+| `crew_per_preventive` | 1 | 예방정비 1회에 쓰는 인원 |
+| `crew_per_repair` | 2 | 고장수리 1회에 쓰는 인원 |
+| `order_quantity` | 6 | 발주 1회로 들어오는 부품 수 |
+| `order_lead_periods` | 3 | 발주 후 입고까지 걸리는 기간 수 |
+| `order_cost` | 30 | 발주 1회 비용(만원) |
+| `delay_cost_per_period` | 40 | 수리를 기다리는 설비 1대의 기간당 지연 비용(만원) |
+
+## disruptions.csv
+
+돌발 상황 2행이다.
+
+| 열 | 뜻 |
+|---|---|
+| `disruption_id` | 돌발 상황 번호 |
+| `trigger` | 발동 조건. `second_order_placed`는 두 번째 발주를 낸 기간, `first_failure`는 처음 고장이 난 기간 |
+| `type` | 종류. `receipt_delay`는 입고 지연, `crew_out`은 인원 결원 |
+| `periods` | 지속 기간 수(`D1`은 0이며 `value`만큼 입고가 늦어진다) |
+| `value` | `D1`은 늦어지는 기간 수 3, `D2`는 줄어드는 인원 1 |
+
+`D2`는 고장이 난 기간의 다음 기간부터 `periods`(3)기간 동안 `crew_per_period`에서 `value`(1)를 뺀다.

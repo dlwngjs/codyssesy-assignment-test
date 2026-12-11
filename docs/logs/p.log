@@ -1,0 +1,2 @@
+policy=periodic scenario=기준 disruptions=on total_cost_manwon=2020 failures=2 preventive_count=12 deferred_jobs=14 repair_wait_periods=5 stockout_periods=0 orders=3 replans=2
+[Pass] log=docs/logs 요약 줄과 로그에서 다시 센 값 일치

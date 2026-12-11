@@ -1,0 +1,3 @@
+period,trigger,affected_equipment,previous_plan,new_plan,reason
+21,D2,E1,E1 수리 period 22 (인원 2명),"period 22~24 인원 1명, 수리에 2명이 필요해 period 25까지 수리 대기",최초 고장으로 3기간 동안 정비 인력 1명 결원
+29,D1,-,두 번째 발주분 period 32 입고,period 35 입고,입고 3기간 지연으로 재고 2개로 3기간을 더 버텨야 함

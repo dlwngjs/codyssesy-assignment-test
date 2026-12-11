@@ -1,0 +1,3 @@
+disruption_id,trigger,type,periods,value
+D1,second_order_placed,receipt_delay,0,3
+D2,first_failure,crew_out,3,1

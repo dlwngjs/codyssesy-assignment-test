@@ -1,6 +1,6 @@
 # 정비 정책 비교
 
-예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증)과 모듈 2(정책 비교)까지 완료했다. 모듈 3(자원 제약 정비 계획)은 아직 구현하지 않았다.
+예측 기록으로 정비 정책을 비교하고 자원 제약 안에서 정비 계획을 세우는 과제 저장소이다. 지금은 모듈 1(데이터 확보와 검증), 모듈 2(정책 비교), 모듈 3의 자원 제약 정비 계획(요구사항 7)까지 완료했다. 요구사항 8의 `docs/PLAN_NOTES.md`는 아직 작성하지 않았다.
 
 ## 진행 상황
 
@@ -12,7 +12,7 @@
 | 4 | 세 정비 정책 실행 | 완료 | `module2_policy/compare_policies.py`, `docs/logs/policy_log.csv`, `docs/logs/c.log` |
 | 5 | 예측오차 시나리오 비교와 비용 조건 변경 | 완료 | `docs/POLICY_TABLE.md`, `docs/logs/cost_options/` |
 | 6 | 결정 보고서 | 완료 | `docs/DECISION_REPORT.md`, `docs/POLICY_TABLE.md` 4절 |
-| 7 | 자원 제약 정비 계획과 재계획 | 미착수 | `module3_plan/` |
+| 7 | 자원 제약 정비 계획과 재계획 | 완료 | `module3_plan/`, `data/generated/resources.json`, `data/generated/disruptions.csv`, `docs/logs/resource_log.csv`, `docs/logs/plan_log.csv`, `docs/logs/replan_log.csv` |
 | 8 | 제약 충돌 결정 근거 | 미착수 | `docs/PLAN_NOTES.md` |
 | 보너스 | 승인 로그, 우선순위 규칙 비교 | 미착수 | |
 
@@ -167,3 +167,30 @@ python3 module2_policy/plot_policy_costs.py
 | `docs/DECISION_REPORT.md` | 입력 예측값 확인, 기준값을 고른 규칙과 근거, 정책 채택과 기각 이유, 실패 사례, 승인 구분, 예측과 계산의 한계, 비교의 한계 |
 
 - 기준 시나리오에서 `periodic`이 총비용 1730으로 가장 낮고 `condition_based`(2030), `reactive`(3820)가 뒤를 잇는다. 이 순위는 비교용 시퀀스 하나의 결과이며, 설정용 seed 5개의 평균에서는 `condition_based`가 더 낮았다. 자세한 내용은 `docs/DECISION_REPORT.md` 9절에 있다.
+
+### 모듈 3: 자원 제약 정비 계획
+
+1. 자원 값과 돌발 상황을 만든다. 두 번 실행한 출력을 `docs/logs/r1.txt`와 `docs/logs/r2.txt`에 저장해 비교했고, 두 파일의 SHA-256 해시가 같다. 파일의 키와 열의 뜻은 `data/GENERATED_FILES.md`에 있다.
+
+```
+python3 module3_plan/build_resources.py > docs/logs/r1.txt
+python3 module3_plan/build_resources.py > docs/logs/r2.txt
+cmp docs/logs/r1.txt docs/logs/r2.txt
+```
+
+2. 정비 계획을 세운다. 정책, 시나리오, 돌발 상황 on/off를 고른다. 요약 한 줄은 `docs/logs/p.log`에 저장했고, 저장한 로그 파일을 다시 읽어 센 값과 대조해 다르면 종료한다.
+
+```
+python3 module3_plan/plan_resources.py --policy periodic --scenario 기준 --disruptions on > docs/logs/p.log
+```
+
+```
+policy=periodic scenario=기준 disruptions=on total_cost_manwon=2020 failures=2 preventive_count=12 deferred_jobs=14 repair_wait_periods=5 stockout_periods=0 orders=3 replans=2
+[Pass] log=docs/logs 요약 줄과 로그에서 다시 센 값 일치
+```
+
+- 제출 로그 3개(`docs/logs/resource_log.csv`, `plan_log.csv`, `replan_log.csv`)는 채택 정책(`periodic`), 기준 시나리오, 돌발 상황 on으로 실행한 결과이다.
+- 다른 조합은 덮어쓰지 않도록 `docs/logs/plan_runs/<정책>_<시나리오>_<on 또는 off>/`에 저장한다. `--out-dir`로 폴더를 바꿀 수 있다.
+- `total_cost_manwon`은 계획 로그에서 상태가 `executed`, `ordered`, `waiting_parts`, `waiting_crew`인 행의 비용에 `condition_based`의 점검비를 더해 다시 계산한 값과 일치한다. `failures`는 로그로 검증되지 않아 대조에서 제외한다. 고장은 다음 기간부터 수리 작업 행으로 나타나므로(기준값 문서 5절), 기간 60에 난 고장은 로그에 행이 없다. 제출 로그와 `plan_runs/`의 기준 시나리오 6개 조합에서는 서로 다른 수리 작업 수와 `failures`가 일치함을 확인했지만, 과대예측과 과소예측 시나리오는 확인하지 않았다. 나중에 대조 범위를 넓히거나(수리 작업 수 이상, 그 수 + 1 이하) 로그 형식을 바꿀지 결정해야 한다.
+- 직접 정한 규칙: 같은 기간에는 수리를 먼저 처리하고(고장 난 순서, 같으면 `equipment_id` 순) 남은 자원으로 예방정비 후보 1위를 처리한다. 발주는 기간 끝에 부품 재고와 입고 예정 수량의 합이 2 이하이면 6개를 낸다.
+- `D1`은 두 번째 발주를 낸 기간(32기간)에, `D2`는 처음 고장이 난 기간(48기간)에 `replan_log.csv`로 기록된다.
